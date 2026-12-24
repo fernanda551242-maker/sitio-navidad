@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Carta de Navidad</title>
+<meta property="og:title" content="Carta de Navidad">
+<meta property="og:description" content="Ábrela con sonido">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f0eadf;color:#37322b;font:18px/1.5 Georgia,serif;text-align:center;padding:24px;box-sizing:border-box}</style>
+</head><body><p id="m">Tu carta está llegando…</p>
+<script>
+(async()=>{
+const m=document.getElementById('m'),k=location.hash.slice(1);
+if(!k){m.textContent='Falta la parte final del enlace. Ábrelo completo, tal como te lo enviaron.';return}
+let r;
+try{
+  const x=await fetch('carta.bin');if(!x.ok)throw 0;
+  const t=+x.headers.get('content-length'),l=x.body.getReader(),p=[];let n=0;
+  for(;;){const {done,value}=await l.read();if(done)break;p.push(value);n+=value.length;if(t)m.textContent='Tu carta está llegando… '+Math.min(100,Math.round(n/t*100))+'%'}
+  r=new Uint8Array(await new Blob(p).arrayBuffer());
+}catch{m.textContent='No se pudo cargar. Revisa tu conexión y vuelve a abrir el enlace.';return}
+try{
+  const c=crypto.subtle,b=await c.importKey('raw',new TextEncoder().encode(k),'PBKDF2',false,['deriveKey']);
+  const y=await c.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:r.slice(0,16),iterations:600000},b,{name:'AES-GCM',length:256},false,['decrypt']);
+  const d=await c.decrypt({name:'AES-GCM',iv:r.slice(16,28)},y,r.slice(28));
+  const h=new DataView(d).getUint32(0,true);let o=4+h,html='';const u={};
+  for(const [f,n] of JSON.parse(new TextDecoder().decode(new Uint8Array(d,4,h)))){
+    const z=d.slice(o,o+n);o+=n;
+    if(f==='index.html')html=new TextDecoder().decode(z);
+    else u[f]=URL.createObjectURL(new Blob([z],{type:f.endsWith('mp3')?'audio/mpeg':'image/jpeg'}));
+  }
+  for(const f in u)html=html.split(f).join(u[f]);
+  document.open();document.write(html);document.close();
+}catch{m.textContent='El enlace está incompleto. Ábrelo tal como te lo enviaron.'}
+})();
+</script></body></html>
